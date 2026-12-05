@@ -49,6 +49,16 @@ class PricingCalculatorTest {
         assertTotal(List.of(line("1200.00", 1)), "vip", "SAVE20PERCENT", "864.00");
     }
 
+    @Test
+    void appliesAllDiscountsInOrderAcrossMultipleLines() {
+        assertTotal(List.of(line("110.00", 11), line("80.00", 1)), "vip", "SAVE10", "1074.62");
+    }
+
+    @Test
+    void skipsLargeOrderDiscountWhenCouponBringsTotalExactlyToThreshold() {
+        assertTotal(List.of(line("1010.00", 1)), "regular", "SAVE10", "1000.00");
+    }
+
     @ParameterizedTest
     @CsvSource({
         "9.99, 1, SAVE10",
