@@ -19,6 +19,7 @@ public class OrderService {
     private static final String NEW_ORDER_STATUS = "new";
 
     private final ProductRepository productRepository;
+    private final CustomerRepository customerRepository;
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final OrderValidator orderValidator;
@@ -27,12 +28,14 @@ public class OrderService {
 
     public OrderService(
             ProductRepository productRepository,
+            CustomerRepository customerRepository,
             OrderRepository orderRepository,
             OrderItemRepository orderItemRepository,
             OrderValidator orderValidator,
             PricingCalculator pricingCalculator,
             OrderNotifier orderNotifier) {
         this.productRepository = productRepository;
+        this.customerRepository = customerRepository;
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.orderValidator = orderValidator;
@@ -47,8 +50,11 @@ public class OrderService {
 
         BigDecimal total = calculateTotal(lines, request);
 
-        Order order = orderRepository.save(new Order(
-                request.customerFullName(), request.customerAddress(), request.customerPhone(), NEW_ORDER_STATUS));
+        customerRepository.insertIfAbsent(
+                request.customerFullName(), request.customerAddress(), request.customerPhone());
+        Customer customer = customerRepository.findByFullNameAndAddressAndPhone(
+                request.customerFullName(), request.customerAddress(), request.customerPhone());
+        Order order = orderRepository.save(new Order(customer, NEW_ORDER_STATUS));
         saveItems(order.getId(), lines);
 
         orderNotifier.sendConfirmation(request.customerFullName(), order.getId(), total);
@@ -73,8 +79,7 @@ public class OrderService {
 
     private void saveItems(Long orderId, List<OrderLine> lines) {
         for (OrderLine line : lines) {
-            Product product = line.product();
-            orderItemRepository.save(new OrderItem(orderId, product.getName(), product.getPrice(), line.quantity()));
+            orderItemRepository.save(new OrderItem(orderId, line.product(), line.quantity()));
         }
     }
 
