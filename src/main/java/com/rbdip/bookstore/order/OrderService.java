@@ -52,7 +52,7 @@ public class OrderService {
 
         customerRepository.insertIfAbsent(
                 request.customerFullName(), request.customerAddress(), request.customerPhone());
-        Customer customer = customerRepository.findByFullNameAndAddressAndPhone(
+        Customer customer = customerRepository.findByNameAndContact(
                 request.customerFullName(), request.customerAddress(), request.customerPhone());
         Order order = orderRepository.save(new Order(customer, NEW_ORDER_STATUS));
         saveItems(order.getId(), lines);
