@@ -21,7 +21,6 @@ public class OrderService {
     private final ProductRepository productRepository;
     private final CustomerRepository customerRepository;
     private final OrderRepository orderRepository;
-    private final OrderItemRepository orderItemRepository;
     private final OrderValidator orderValidator;
     private final PricingCalculator pricingCalculator;
     private final OrderNotifier orderNotifier;
@@ -30,14 +29,12 @@ public class OrderService {
             ProductRepository productRepository,
             CustomerRepository customerRepository,
             OrderRepository orderRepository,
-            OrderItemRepository orderItemRepository,
             OrderValidator orderValidator,
             PricingCalculator pricingCalculator,
             OrderNotifier orderNotifier) {
         this.productRepository = productRepository;
         this.customerRepository = customerRepository;
         this.orderRepository = orderRepository;
-        this.orderItemRepository = orderItemRepository;
         this.orderValidator = orderValidator;
         this.pricingCalculator = pricingCalculator;
         this.orderNotifier = orderNotifier;
@@ -54,8 +51,11 @@ public class OrderService {
                 request.customerFullName(), request.customerAddress(), request.customerPhone());
         Customer customer = customerRepository.findByNameAndContact(
                 request.customerFullName(), request.customerAddress(), request.customerPhone());
-        Order order = orderRepository.save(new Order(customer, NEW_ORDER_STATUS));
-        saveItems(order.getId(), lines);
+        Order order = new Order(customer, NEW_ORDER_STATUS);
+        for (OrderLine line : lines) {
+            order.addItem(line.product(), line.quantity());
+        }
+        orderRepository.save(order);
 
         orderNotifier.sendConfirmation(request.customerFullName(), order.getId(), total);
         return order;
@@ -75,12 +75,6 @@ public class OrderService {
                 .toList();
         String customerType = request.customerType() == null ? DEFAULT_CUSTOMER_TYPE : request.customerType();
         return pricingCalculator.calculateOrderTotal(lineItems, customerType, request.couponCode());
-    }
-
-    private void saveItems(Long orderId, List<OrderLine> lines) {
-        for (OrderLine line : lines) {
-            orderItemRepository.save(new OrderItem(orderId, line.product(), line.quantity()));
-        }
     }
 
     private record OrderLine(Product product, int quantity) {
